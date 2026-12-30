@@ -1,0 +1,19 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "OpenCode: start",
+      "type": "shell",
+      "command": "${workspaceFolder}/start.sh",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "OpenCode: stop the model on ARC",
+      "type": "shell",
+      "command": "${workspaceFolder}/stop.sh",
+      "problemMatcher": []
+    }
+  ]
+}

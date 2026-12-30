@@ -1,0 +1,76 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "arc/huihui-muse-glimmer-30b",
+  "autoupdate": false,
+  "share": "disabled",
+  "permission": {
+    "edit": "allow",
+    "bash": {
+      "*": "ask",
+      "ls *": "allow",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "rm *": "deny",
+      "sudo *": "deny",
+      "git push*": "deny"
+    }
+  },
+  "provider": {
+    "arc": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "ARC Lab",
+      "options": {
+        "baseURL": "http://127.0.0.1:18080/v1",
+        "apiKey": "{file:./.api-key}"
+      },
+      "models": {
+        "huihui-qwen4-35b": {
+          "name": "Qwen4 35B abliterated (fast)",
+          "reasoning": true,
+          "tool_call": true,
+          "limit": {
+            "context": 120000,
+            "output": 16384
+          },
+          "variants": {
+            "off": {
+              "reasoningEffort": "off"
+            },
+            "low": {
+              "reasoningEffort": "low"
+            },
+            "high": {
+              "reasoningEffort": "high"
+            },
+            "xhigh": {
+              "reasoningEffort": "xhigh"
+            }
+          }
+        },
+        "huihui-muse-glimmer-30b": {
+          "name": "Muse Glimmer 1.5 30B abliterated (stronger, slower)",
+          "reasoning": true,
+          "tool_call": true,
+          "limit": {
+            "context": 120000,
+            "output": 16384
+          },
+          "variants": {
+            "low": {
+              "reasoningEffort": "low"
+            },
+            "medium": {
+              "reasoningEffort": "medium"
+            },
+            "high": {
+              "reasoningEffort": "high"
+            },
+            "xhigh": {
+              "reasoningEffort": "xhigh"
+            }
+          }
+        }
+      }
+    }
+  }
+}
