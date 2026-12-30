@@ -2,13 +2,13 @@
 # Serves the models listed in models.ini on 1 ARC GPU for OpenCode, one at a time.
 # start.sh submits this job for you. Run the two download jobs once before the first start.
 #SBATCH -J open-codex-model
-# gpu-short allows only 1 hour, so this uses the gpu partition (up to 6 hours)
+# 6 hours is the most the gpu partition allows. The job stops earlier when nobody uses it (see the end).
 #SBATCH -p gpu
 #SBATCH -w gpu-01
 #SBATCH --gres=gpu:1
 #SBATCH -c 8
 #SBATCH --mem=48G
-#SBATCH -t 03:00:00
+#SBATCH -t 06:00:00
 
 # Stop at the first command that fails
 set -e
@@ -33,4 +33,19 @@ srun --container-image="$IMAGE" \
        --models-preset /config/models.ini --models-max 1 \
        --host 0.0.0.0 --port "$PORT" \
        --api-key-file /config/api-key \
-       --no-ui --no-slots
+       --no-ui --no-slots &
+SERVER=$!
+
+# Stop after 30 minutes without use, so the GPU is free for others.
+# The server writes to the log whenever it works, so an old log means nobody is using it.
+LOG=$HOME/open-codex/slurm-$SLURM_JOB_ID.out
+IDLE_LIMIT=1800
+while kill -0 "$SERVER" 2>/dev/null; do
+  sleep 20
+  IDLE=$(( $(date +%s) - $(stat -c %Y "$LOG") ))
+  if [ "$IDLE" -gt "$IDLE_LIMIT" ]; then
+    echo "Not used for $((IDLE_LIMIT / 60)) minutes. Stopping."
+    exit 0
+  fi
+done
+wait "$SERVER"

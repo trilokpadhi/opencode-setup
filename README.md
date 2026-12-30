@@ -93,13 +93,15 @@ opencode
 
 ## Stop it
 
-Closing OpenCode leaves the model running, so you can come back to it. To free the GPU:
+You don't have to. The model stops by itself after 30 minutes without use, which frees the GPU. If OpenCode is still open, your next message starts it again. That takes about a minute when a GPU is free, and OpenCode shows `Cannot connect to API` while it retries.
+
+To free the GPU right away:
 
 ```bash
 ~/Projects/open-codex/stop.sh
 ```
 
-The model server also stops by itself after 3 hours. Run `opencode` again to start a new one. To change the limit, edit `#SBATCH -t` in `arc-model-server.sbatch` (the `gpu` partition allows up to 6 hours).
+One job can run for at most 6 hours, the limit of the `gpu` partition. After that, your next message starts a new one. To change the 30 minutes, edit `IDLE_LIMIT` in `arc-model-server.sbatch`.
 
 ## Permissions
 
@@ -124,7 +126,7 @@ An L40 has 46 GB, so choose a model file of about 35 GB or less to leave room fo
 
 | File | What it does |
 | --- | --- |
-| `start.sh` | Submits the ARC job if needed, connects, opens OpenCode and reconnects if the connection drops |
+| `start.sh` | Submits the ARC job if needed, connects, opens OpenCode, and reconnects or starts a new job when needed |
 | `stop.sh` | Cancels the ARC job and closes the connection |
 | `arc-model-server.sbatch` | The Slurm job that runs the models |
 | `models.ini` | The models ARC can load, with their settings |
@@ -133,11 +135,11 @@ An L40 has 46 GB, so choose a model file of about 35 GB or less to leave room fo
 | `opencode.json` | OpenCode settings: models, thinking levels and permissions |
 | `.vscode/tasks.json` | Starts OpenCode with Cmd+Shift+B in this folder |
 
-Not on GitHub: `bin/` (the OpenCode program), `.arc-host` (the login address) and `.api-key` (a private key that `start.sh` makes on the first start).
+Not on GitHub: `bin/` (the OpenCode program), `.arc-host` (the login address), `.keeper` (which OpenCode window looks after the connection) and `.api-key` (a private key that `start.sh` makes on the first start).
 
 ## If something fails
 
-- **`Cannot connect to API`**: wait about a minute, because `start.sh` reconnects by itself. If it still fails, the 3-hour job has probably ended. Close OpenCode and run `opencode` again.
+- **`Cannot connect to API`**: wait a minute or two. `start.sh` is reconnecting or starting the model again, and OpenCode retries by itself. If it takes longer, all GPUs are probably in use. Check with `squeue -p gpu` on ARC.
 - **The job stays `PENDING`**: the reason is on the same line. `Resources` or `Priority` means it is waiting for a GPU.
 - **The job stopped**: `start.sh` prints the end of its log. The full log is `~/open-codex/slurm-<job>.out` on ARC.
 - **Settings don't change**: OpenCode reads them only when it starts. Reloading the VS Code window is not enough.

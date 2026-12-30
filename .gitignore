@@ -1,3 +1,4 @@
 .api-key
 .arc-host
 bin/
+.keeper
