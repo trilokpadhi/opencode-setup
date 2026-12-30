@@ -1,145 +1,81 @@
 # OpenCode with open models on a Slurm GPU
 
-[OpenCode](https://opencode.ai) is a coding agent for the terminal, similar to Claude Code. Here it runs on a Mac and uses models that run on one GPU of our lab's Slurm cluster (ARC). No paid API is needed.
+[OpenCode](https://opencode.ai) runs on your Mac. The model runs on one GPU of a Slurm cluster (ours is called ARC).
 
-```
-Mac: OpenCode  --->  SSH connection  --->  ARC: llama.cpp server on 1 GPU
-```
+Type `opencode` in any project. The model starts by itself, and stops after 30 minutes without use.
 
-Typing `opencode` asks ARC for a GPU, starts the model server, connects to it and opens OpenCode in the current folder.
+## Setup
 
-## Models
+You need a Mac with Apple silicon and SSH key access to the cluster.
 
-| Model | Good for | Speed on an NVIDIA L40 | Thinking levels |
-| --- | --- | --- | --- |
-| [Muse Glimmer 1.5 30B](https://huggingface.co/huihui-ai/Huihui-Muse-Glimmer-1.5-30B-abliterated-GGUF), 8-bit (default) | Harder tasks | about 24 tokens per second | low, medium, high, xhigh |
-| [Qwen4 35B](https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF), 4-bit | Quick tasks | about 60-70 tokens per second | off, low, high, xhigh |
-
-Both are "abliterated": their refusals were removed. They are less likely to stop at a harmful request or command, so keep the permission rules below.
-
-## Set it up
-
-You need a Mac with Apple silicon, and SSH key access to a Slurm cluster whose GPU node has internet access and can run containers (enroot and pyxis). The jobs use the partitions `gpu-short` and `gpu` and the node `gpu-01`. On another cluster, change these at the top of the `.sbatch` files.
-
-### 1. Get the files and OpenCode
+**1. Get the files and OpenCode**
 
 ```bash
 git clone https://github.com/trilokpadhi/opencode-setup.git ~/Projects/open-codex
 cd ~/Projects/open-codex
-
-# OpenCode 1.19.6 goes in the bin folder
 curl -L -o opencode.zip https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-darwin-arm64.zip
-unzip opencode.zip -d bin
-rm opencode.zip
-
-# The address of your cluster's login machine
+unzip opencode.zip -d bin && rm opencode.zip
 echo "YOUR-LOGIN-MACHINE" > .arc-host
 ```
 
-### 2. Download the models on ARC
-
-This is needed once. It downloads about 65 GB of models and a 4 GB container image into `~/open-codex` on ARC, without using a GPU.
+**2. Download the models on the cluster** (once, about 70 GB, no GPU used)
 
 ```bash
-ARC=$(cat .arc-host)
-ssh "$ARC" 'mkdir -p ~/open-codex/models'
-scp arc-model-download.sbatch arc-muse-glimmer-download.sbatch "$ARC":open-codex/
-ssh "$ARC" 'cd ~/open-codex && sbatch arc-model-download.sbatch && sbatch arc-muse-glimmer-download.sbatch'
+HOST=$(cat .arc-host)
+ssh "$HOST" 'mkdir -p ~/open-codex/models'
+scp *-download.sbatch "$HOST":open-codex/
+ssh "$HOST" 'cd ~/open-codex && sbatch arc-model-download.sbatch && sbatch arc-muse-glimmer-download.sbatch'
 ```
 
-Check them with `ssh "$ARC" 'squeue -u $USER'`. When they are gone from the list, each log (`~/open-codex/slurm-<job>.out`) should end with `Download finished`.
+Each log, `~/open-codex/slurm-<job>.out`, should end with `Download finished`.
 
-### 3. Add the `opencode` command
+**3. Add the command**
 
 ```bash
 echo 'alias opencode="$HOME/Projects/open-codex/start.sh"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-### 4. VS Code (optional)
+## Use
 
-Install the official extension with `code --install-extension sst-dev.opencode`. Its shortcuts clash with the Claude Code extension, so we use these instead. Run **Preferences: Open Keyboard Shortcuts (JSON)** and add them inside the list:
-
-```json
-{ "key": "cmd+alt+e", "command": "opencode.openTerminal" },
-{ "key": "cmd+alt+n", "command": "opencode.openNewTerminal" },
-{ "key": "cmd+alt+a", "command": "opencode.addFilepathToTerminal" },
-{ "key": "cmd+escape", "command": "-opencode.openTerminal" },
-{ "key": "cmd+shift+escape", "command": "-opencode.openNewTerminal" },
-{ "key": "cmd+alt+k", "command": "-opencode.addFilepathToTerminal" }
-```
-
-| Keys | Action |
+| Type | To |
 | --- | --- |
-| Cmd+Option+E | Open OpenCode, or go back to it |
-| Cmd+Option+N | New session |
-| Cmd+Option+A | Add the current file and selected lines |
+| `opencode` | Start in the current folder |
+| `opencode --continue` | Reopen the last chat |
+| `/models` | Switch between Muse Glimmer 30B (stronger) and Qwen4 35B (faster) |
+| `/variants` | Change the thinking level |
+| `/new` | Start a new chat |
+| `/exit` | Close |
 
-## Use it
+To free the GPU right away, run `./stop.sh`.
 
-```bash
-cd ~/Projects/my-project
-opencode
-```
+Both models had their refusals removed, so `opencode.json` blocks `rm`, `sudo` and `git push`, and asks before most other commands. File edits are allowed.
 
-| In OpenCode | What it does |
-| --- | --- |
-| `/models` | Change the model. Only one is on the GPU at a time, so the next message waits while it loads |
-| `/variants` or Ctrl+T | Change the thinking level |
-| Tab | Switch between Plan (no edits) and Build |
-| `/new` | Start a new chat. Best for each new task |
-| `/compact` | Summarize a long chat to free up space. This also happens by itself at about 103,000 tokens |
-| `/exit` | Close OpenCode. `opencode --continue` reopens the last chat |
+## Use another Slurm cluster
 
-## Stop it
+1. Put its login address in `.arc-host`.
+2. Change the `#SBATCH` lines at the top of the three `.sbatch` files:
 
-You don't have to. The model stops by itself after 30 minutes without use, which frees the GPU. If OpenCode is still open, your next message starts it again. That takes about a minute when a GPU is free, and OpenCode shows `Cannot connect to API` while it retries.
+   | Line | Set it to |
+   | --- | --- |
+   | `-p` | A partition name from `sinfo`. The server needs a GPU partition |
+   | `--gres` | One GPU with about 46 GB of memory or more, for example `gpu:1` |
+   | `-t` | No more than the partition's time limit |
+   | `-A` | Your account. Add this line if the cluster needs one |
 
-To free the GPU right away:
+3. In `arc-model-download.sbatch`, change the two `/staging/...` paths to a temporary folder on that cluster.
+4. Do setup step 2 again, then run `opencode`.
 
-```bash
-~/Projects/open-codex/stop.sh
-```
+The cluster must allow three things: containers in Slurm (`srun --help | grep container-image` prints a line), internet access from the download job, and connections from the login machine to the GPU node.
 
-One job can run for at most 6 hours, the limit of the `gpu` partition. After that, your next message starts a new one. To change the 30 minutes, edit `IDLE_LIMIT` in `arc-model-server.sbatch`.
+## Add a model
 
-## Permissions
+1. Copy `arc-muse-glimmer-download.sbatch`, change the model name, link and checksum, and submit it.
+2. Add the model to `models.ini` and `opencode.json`, with the same name in both.
+3. Run `./stop.sh`, then `opencode`.
 
-The rules are in `opencode.json` and apply in every project:
+## Problems
 
-- Editing files, `ls`, `git status` and `git diff`: allowed
-- `rm`, `sudo` and `git push`: blocked, even with `opencode --auto`
-- Any other command: OpenCode asks first
-
-A project can have its own `opencode.json` with different rules. Restart OpenCode after changing a rule.
-
-## Add another model
-
-1. Copy `arc-muse-glimmer-download.sbatch`. Change the job name, model name, link and checksum, then submit it on ARC.
-2. Add the model to `models.ini`.
-3. Add it to `opencode.json` with the same name.
-4. Run `stop.sh`, then `opencode`.
-
-An L40 has 46 GB, so choose a model file of about 35 GB or less to leave room for long chats.
-
-## Files
-
-| File | What it does |
-| --- | --- |
-| `start.sh` | Submits the ARC job if needed, connects, opens OpenCode, and reconnects or starts a new job when needed |
-| `stop.sh` | Cancels the ARC job and closes the connection |
-| `arc-model-server.sbatch` | The Slurm job that runs the models |
-| `models.ini` | The models ARC can load, with their settings |
-| `arc-model-download.sbatch` | One-time download of Qwen4 and the llama.cpp container image |
-| `arc-muse-glimmer-download.sbatch` | One-time download of Muse Glimmer |
-| `opencode.json` | OpenCode settings: models, thinking levels and permissions |
-| `.vscode/tasks.json` | Starts OpenCode with Cmd+Shift+B in this folder |
-
-Not on GitHub: `bin/` (the OpenCode program), `.arc-host` (the login address), `.keeper` (which OpenCode window looks after the connection) and `.api-key` (a private key that `start.sh` makes on the first start).
-
-## If something fails
-
-- **`Cannot connect to API`**: wait a minute or two. `start.sh` is reconnecting or starting the model again, and OpenCode retries by itself. If it takes longer, all GPUs are probably in use. Check with `squeue -p gpu` on ARC.
-- **The job stays `PENDING`**: the reason is on the same line. `Resources` or `Priority` means it is waiting for a GPU.
-- **The job stopped**: `start.sh` prints the end of its log. The full log is `~/open-codex/slurm-<job>.out` on ARC.
-- **Settings don't change**: OpenCode reads them only when it starts. Reloading the VS Code window is not enough.
+- **`Cannot connect to API`**: wait a minute or two. The model is starting, and OpenCode retries by itself.
+- **`PENDING`**: all GPUs are in use. It starts when one is free.
+- **Anything else**: read the newest `~/open-codex/slurm-<job>.out` on the cluster.

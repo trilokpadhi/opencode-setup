@@ -4,7 +4,6 @@
 #SBATCH -J open-codex-model
 # 6 hours is the most the gpu partition allows. The job stops earlier when nobody uses it (see the end).
 #SBATCH -p gpu
-#SBATCH -w gpu-01
 #SBATCH --gres=gpu:1
 #SBATCH -c 8
 #SBATCH --mem=48G

@@ -3,7 +3,6 @@
 # Run it once. It uses no GPU.
 #SBATCH -J muse-glimmer-download
 #SBATCH -p gpu-short
-#SBATCH -w gpu-01
 #SBATCH -c 4
 #SBATCH --mem=8G
 #SBATCH -t 01:00:00

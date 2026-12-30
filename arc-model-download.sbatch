@@ -3,7 +3,6 @@
 # Run it once, before the first start. It uses no GPU.
 #SBATCH -J open-codex-download
 #SBATCH -p gpu-short
-#SBATCH -w gpu-01
 #SBATCH -c 8
 #SBATCH --mem=32G
 #SBATCH -t 01:00:00
